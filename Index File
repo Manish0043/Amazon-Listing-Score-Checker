@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Listing Score Checker</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Sofia+Sans+Condensed:wght@600;800&family=Instrument+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: practical seller tool, direct, a report card you act on
+   IDEA: a marked exam paper — big score in the corner, red-pen fixes
+   PICTURE: the live score ring + category bars beside the inputs
+   COLOUR and TYPE: white/black, vermilion for the score and fixes; Sofia Sans Condensed + Instrument Sans
+   LAYOUT: inputs left, sticky marked result right; result first on phones */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#120d0b);--ink:light-dark(#141414,#f3eee9);--mute:light-dark(#5d5d5a,#b5aca5);--line:light-dark(#e2e2de,#3a302b);--card:light-dark(#f6f6f3,#1d1613);--acc:#ff4a1c;--ok:light-dark(#127a43,#4fd18b);--mid:light-dark(#b26b00,#f2b34a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Instrument Sans",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Sofia Sans Condensed",sans-serif;line-height:1.05;margin:0;text-wrap:balance}
+.band{padding:clamp(24px,4vw,56px) max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{border-bottom:1px solid var(--line);padding-bottom:20px}
+.top h1{font-size:clamp(32px,5vw,50px);font-weight:800}
+.top p{margin:8px 0 0;color:var(--mute);max-width:68ch}
+</style>
+<header class="band top"><div class="wrap">
+<h1>Amazon listing score checker</h1>
+<p>Apni listing ki details daalo — score turant update hoga, aur neeche wo fixes dikhenge jo sabse zyada points bachayenge. Sab kuch aapke browser mein hi rehta hai.</p>
+</div></header>
+
+<style>
+.grid{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:clamp(20px,3vw,40px);align-items:start}
+.res{position:sticky;top:16px}
+@media(max-width:900px){.grid{grid-template-columns:minmax(0,1fr)}.res{position:static;order:-1}}
+fieldset{border:0;border-top:2px solid var(--ink);margin:0 0 26px;padding:14px 0 0}
+legend{font-family:"Sofia Sans Condensed";font-weight:800;font-size:22px;padding:0 8px 0 0}
+label{display:block;font-weight:600;font-size:14px;margin:12px 0 4px}
+.hint{font-weight:400;color:var(--mute);font-size:13px}
+input[type=text],input[type=number],textarea{width:100%;font:16px/1.45 inherit;font-family:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:6px;padding:10px 12px}
+textarea{resize:vertical;min-height:90px}
+input:focus-visible,textarea:focus-visible,button:focus-visible,.chk input:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.cnt{font-size:13px;color:var(--mute);text-align:right;margin-top:3px;white-space:nowrap}
+.cnt.bad{color:var(--acc);font-weight:600}
+.row2{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:0 16px}
+.chk{display:flex;align-items:center;gap:10px;min-height:44px;font-weight:500;font-size:15px;margin:0;cursor:pointer}
+.chk input{width:22px;height:22px;accent-color:var(--acc);flex:none}
+.btns{display:flex;flex-wrap:wrap;gap:10px;margin-top:6px}
+button{font:600 15px "Instrument Sans",sans-serif;min-height:44px;padding:0 18px;border-radius:6px;border:2px solid var(--ink);background:transparent;color:var(--ink);cursor:pointer}
+button.pri{background:var(--ink);color:var(--bg)}
+.sample{font-size:13px;color:var(--mute);margin:0 0 14px}
+</style>
+<main class="band" style="padding-top:28px"><div class="wrap grid">
+
+<form id="f" autocomplete="off">
+<p class="sample" id="sampleNote">Neeche ek sample Christmas hamper listing bhari hai — apni listing se replace kar do.</p>
+<div class="btns" style="margin-bottom:22px"><button type="button" id="clear">Sab khali karo</button><button type="button" id="loadSample">Sample wapas lao</button></div>
+
+<fieldset><legend>Title &amp; brand</legend>
+<div class="row2">
+<div><label for="brand">Brand name</label><input type="text" id="brand"></div>
+<div><label for="kw">Target keywords <span class="hint">comma se alag, sabse important pehle</span></label><input type="text" id="kw"></div>
+</div>
+<label for="title">Product title <span class="hint">2026 se zyada-tar categories mein limit 75 characters</span></label>
+<textarea id="title" rows="2" style="min-height:64px"></textarea><div class="cnt" id="cTitle"></div>
+<label for="hl">Item highlights <span class="hint">naya field, max 125 characters</span></label>
+<input type="text" id="hl"><div class="cnt" id="cHl"></div>
+</fieldset>
+
+<fieldset><legend>Bullet points</legend>
+<label for="bul">Har bullet nayi line mein <span class="hint">5 bullets, har ek "HEADER: detail" style mein best</span></label>
+<textarea id="bul" rows="8"></textarea><div class="cnt" id="cBul"></div>
+</fieldset>
+
+<fieldset><legend>Description &amp; backend</legend>
+<label for="desc">Product description</label>
+<textarea id="desc" rows="5"></textarea><div class="cnt" id="cDesc"></div>
+<label class="chk"><input type="checkbox" id="aplus"> A+ Content live hai</label>
+<label for="st">Backend search terms <span class="hint">limit 249 bytes; title wale words repeat mat karo</span></label>
+<textarea id="st" rows="3" style="min-height:70px"></textarea><div class="cnt" id="cSt"></div>
+</fieldset>
+
+<fieldset><legend>Images &amp; video</legend>
+<div class="row2"><div><label for="imgs">Kitni images hain?</label><input type="number" id="imgs" min="0" max="12" inputmode="numeric"></div></div>
+<div class="row2" style="margin-top:6px">
+<label class="chk"><input type="checkbox" id="white"> Main image white background</label>
+<label class="chk"><input type="checkbox" id="info"> Infographic images</label>
+<label class="chk"><input type="checkbox" id="life"> Lifestyle / in-use photo</label>
+<label class="chk"><input type="checkbox" id="vid"> Product video</label>
+</div>
+</fieldset>
+
+<fieldset><legend>Reviews &amp; offer</legend>
+<div class="row2">
+<div><label for="rat">Star rating</label><input type="number" id="rat" min="0" max="5" step="0.1" inputmode="decimal"></div>
+<div><label for="rev">Ratings ki ginti</label><input type="number" id="rev" min="0" inputmode="numeric"></div>
+</div>
+<div class="row2" style="margin-top:6px">
+<label class="chk"><input type="checkbox" id="fba"> FBA / Prime badge</label>
+<label class="chk"><input type="checkbox" id="stock"> In stock</label>
+<label class="chk"><input type="checkbox" id="bb"> Buy Box aapke paas</label>
+<label class="chk"><input type="checkbox" id="price"> Price competitors jaisa ya kam</label>
+</div>
+</fieldset>
+</form>
+
+<style>
+.card{border:2px solid var(--ink);border-radius:10px;padding:clamp(16px,2.4vw,26px);background:var(--bg)}
+.head{display:grid;grid-template-columns:auto minmax(0,1fr);gap:18px;align-items:center}
+.ring{width:150px;height:150px;position:relative}
+.ring svg{width:100%;height:100%;transform:rotate(-90deg)}
+.ring circle{fill:none;stroke-width:12}
+.ring .bg{stroke:var(--line)}
+.ring .fg{stroke:var(--acc);stroke-linecap:round;transition:stroke-dashoffset .5s ease}
+.num{position:absolute;inset:0;display:grid;place-items:center;text-align:center;font-family:"Sofia Sans Condensed";font-weight:800;font-size:52px;line-height:1}
+.num small{display:block;font-size:14px;font-weight:600;color:var(--mute);font-family:"Instrument Sans"}
+.grade{font-size:30px;font-weight:800}
+.gsub{color:var(--mute);font-size:14px;margin-top:4px}
+.bars{margin:20px 0 6px;display:grid;gap:9px}
+.bar{display:grid;grid-template-columns:minmax(0,9em) minmax(0,1fr) 3.6em;gap:10px;align-items:center;font-size:14px}
+.trk{height:10px;background:var(--line);border-radius:5px;overflow:hidden}
+.trk i{display:block;height:100%;border-radius:5px;transition:width .4s}
+.pts{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums;color:var(--mute)}
+.fx h3{font-size:22px;margin:22px 0 8px}
+.fx ol{margin:0;padding-left:1.3em;display:grid;gap:9px}
+.fx li{font-size:15px}
+.fx li b{color:var(--acc);white-space:nowrap}
+.tag{font-size:12px;color:var(--mute);border:1px solid var(--line);border-radius:4px;padding:0 5px;margin-right:4px;white-space:nowrap}
+.done{color:var(--ok);font-weight:600}
+@media(max-width:420px){.head{grid-template-columns:minmax(0,1fr);justify-items:center;text-align:center}.bar{grid-template-columns:minmax(0,7em) minmax(0,1fr) 3.2em}}
+</style>
+<aside class="res">
+<div class="card" aria-live="polite">
+<div class="head">
+<div class="ring"><svg viewBox="0 0 150 150"><circle class="bg" cx="75" cy="75" r="62"/><circle class="fg" id="arc" cx="75" cy="75" r="62" stroke-dasharray="389.6" stroke-dashoffset="389.6"/></svg><div class="num"><div><span id="score">0</span><small>/ 100</small></div></div></div>
+<div><div class="grade" id="grade">—</div><div class="gsub" id="gsub"></div></div>
+</div>
+<div class="bars" id="bars"></div>
+<div class="fx"><h3>Sabse pehle ye theek karo</h3><ol id="fixes"></ol></div>
+<div class="btns" style="margin-top:18px"><button type="button" class="pri" id="copy">Report copy karo</button></div>
+</div>
+</aside>
+
+</div></main>
+
+<style>
+.note{border-top:1px solid var(--line);color:var(--mute);font-size:14px}
+.note p{max-width:80ch;margin:0 0 8px}
+</style>
+<footer class="band note"><div class="wrap">
+<p><strong style="color:var(--ink)">Ye score kya hai:</strong> Amazon apna ranking algorithm publish nahi karta. Ye score Amazon ke public listing rules (75-character title limit, 125-character item highlights, 249-byte search terms, banned characters) aur common best practices par based ek checklist hai.</p>
+<p>Asal ranking mein sabse bada role sales velocity, click-through aur conversion rate ka hota hai — achhi listing unhe badhati hai, par ads, price aur stock bhi utne hi zaroori hain.</p>
+</div></footer>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const TXT=['brand','kw','title','hl','bul','desc','st','imgs','rat','rev'];
+const CHK=['aplus','white','info','life','vid','fba','stock','bb','price'];
+const SAMPLE={brand:'Giftora',kw:'christmas gift hamper, christmas gifts for family, plum cake hamper, xmas gift box',
+title:'Giftora Christmas Gift Hamper Box for Family & Friends - Best Christmas Gift Hamper with Plum Cake, Chocolates, Santa Mug!',
+hl:'',
+bul:'PERFECT XMAS GIFT: A festive hamper packed with rich plum cake, assorted chocolates and a ceramic Santa mug, ready to gift\nPREMIUM PACKAGING: Comes in a sturdy red gift box with ribbon and a greeting card\nFresh plum cake baked in small batches\nGreat for office colleagues, corporate gifting and family',
+desc:'Celebrate Christmas with the Giftora hamper. Each box is hand-packed with festive treats your loved ones will enjoy.',
+st:'xmas hamper santa gift box secret santa gifts for women men kids corporate diwali new year hamper christmas gift',
+imgs:5,rat:4.1,rev:18,aplus:false,white:true,info:false,life:true,vid:false,fba:true,stock:true,bb:true,price:false};
+const PROMO=/\b(best|sale|free|offer|discount|cheap|bestseller|best seller|guaranteed|100%|top rated|#1|hot deal|limited time)\b/i;
+const BANNED=/[!$?_{}^¬¦~*#<>|;]/g;
+const words=s=>(s.toLowerCase().match(/[a-z0-9ऀ-ॿ]+/g)||[]);
+const STOP=new Set(['and','for','with','the','a','an','of','to','in','on','by','or','&']);
+let sampleMode=true;
+
+function get(){const v={};TXT.forEach(k=>v[k]=$(k).value);CHK.forEach(k=>v[k]=$(k).checked);return v}
+function put(v){TXT.forEach(k=>$(k).value=v[k]??'');CHK.forEach(k=>$(k).checked=!!v[k])}
+
+function score(v){
+  const fx=[];const cat={};
+  const add=(c,max,got)=>{cat[c]=cat[c]||{max:0,got:0};cat[c].max+=max;cat[c].got+=Math.max(0,Math.min(max,got))};
+  const fix=(c,lost,msg)=>{if(lost>0)fx.push({c,lost,msg})};
+  const title=v.title.trim(),kws=v.kw.split(',').map(s=>s.trim().toLowerCase()).filter(Boolean);
+  // TITLE 20
+  const tl=[...title].length;let p;
+  p=!tl?0:tl<=75?6:tl<=200?2:0;add('Title',6,p);
+  if(!tl)fix('Title',20,'Title khali hai — brand + product type + main keyword se 75 characters ke andar title likho.');
+  else if(tl>75)fix('Title',6-p,`Title ${tl} characters ka hai. Amazon ki nayi limit 75 hai — warna Amazon khud AI se title badal sakta hai. Extra details "Item highlights" mein daalo.`);
+  if(tl){
+    const bad=[...new Set(title.match(BANNED)||[])];add('Title',3,bad.length?0:3);
+    if(bad.length)fix('Title',3,`Title mein banned characters hain: ${esc(bad.join(' '))} — inhe hatao.`);
+    const cnt={};words(title).filter(w=>!STOP.has(w)).forEach(w=>cnt[w]=(cnt[w]||0)+1);
+    const rep=Object.keys(cnt).filter(w=>cnt[w]>2);add('Title',2,rep.length?0:2);
+    if(rep.length)fix('Title',2,`Ye words title mein 2 se zyada baar hain: ${esc(rep.join(', '))}. Amazon 2 baar se zyada allow nahi karta.`);
+    const pm=title.match(PROMO);add('Title',2,pm?0:2);
+    if(pm)fix('Title',2,`Title mein promotional word "${esc(pm[0])}" hai — ye allowed nahi, hata do.`);
+    const caps=title.split(/\s+/).filter(w=>w.length>3&&/[A-Z]/.test(w)&&w===w.toUpperCase());add('Title',2,caps.length>1?0:2);
+    if(caps.length>1)fix('Title',2,'Title mein ALL CAPS words hain — har word ka sirf pehla letter capital rakho.');
+    const b=v.brand.trim().toLowerCase();const bs=b&&title.toLowerCase().startsWith(b);add('Title',2,bs?2:0);
+    if(!bs)fix('Title',2,b?'Title brand name se shuru karo.':'Brand name field bharo, aur title usi se shuru karo.');
+    const k0=kws[0];const inFront=k0&&title.slice(0,45).toLowerCase().includes(k0);add('Title',3,inFront?3:0);
+    if(k0&&!inFront)fix('Title',3,`Main keyword "${esc(k0)}" title ke shuru ke ~40 characters mein lao (mobile pe utna hi dikhta hai).`);
+    if(!k0)fix('Title',3,'Target keywords daalo taaki pata chale main keyword title ke aage hai ya nahi.');
+  }else add('Title',14,0);
+  // HIGHLIGHTS 5
+  const hl=[...v.hl.trim()].length;p=!hl?0:hl>125?2:hl<40?3:5;add('Highlights',5,p);
+  if(!hl)fix('Highlights',5,'Item highlights khali hai — 125 characters tak ka ye naya field title ke saath dikhta hai. Size, quantity, occasion yahan likho.');
+  else if(hl>125)fix('Highlights',3,`Item highlights ${hl} characters hai — 125 ke andar lao.`);
+  else if(hl<40)fix('Highlights',2,'Item highlights bahut chhota hai — 80–125 characters tak use karo.');
+  // BULLETS 15
+  const bl=v.bul.split('\n').map(s=>s.trim()).filter(Boolean);
+  p=Math.min(5,bl.length);add('Bullets',5,p);
+  if(bl.length<5)fix('Bullets',5-p,`Sirf ${bl.length} bullet${bl.length==1?'':'s'} hain — poore 5 bullets likho.`);
+  if(bl.length){
+    const avg=bl.reduce((a,b)=>a+b.length,0)/bl.length;p=avg>=120&&avg<=300?4:2;add('Bullets',4,p);
+    if(p<4)fix('Bullets',2,`Bullets ki average length ${Math.round(avg)} characters hai — 150–250 rakho: feature + customer ka fayda dono.`);
+    const long=bl.filter(b=>b.length>500).length;add('Bullets',2,long?0:2);
+    if(long)fix('Bullets',2,`${long} bullet 500 characters se lambe hain — chhote karo.`);
+    const pm=bl.join(' ').match(PROMO);add('Bullets',2,pm?0:2);
+    if(pm)fix('Bullets',2,`Bullets mein "${esc(pm[0])}" jaisa promotional claim hai — hata do.`);
+    const hd=bl.filter(b=>/^[A-Z0-9][A-Z0-9 &'\-]{2,40}[:\-–]/.test(b)).length;p=hd>=3?2:hd?1:0;add('Bullets',2,p);
+    if(p<2)fix('Bullets',2-p,'Har bullet ki shuruaat CAPS header se karo, jaise "FRESHLY BAKED:" — scan karna aasaan hota hai.');
+  }else add('Bullets',10,0);
+  // DESCRIPTION 10
+  const dl=v.desc.trim().length;
+  p=v.aplus?6:dl>=800?6:dl>=300?3:dl?1:0;add('Description',6,p);
+  if(!v.aplus)fix('Description',6-p,dl<800?`Description sirf ${dl} characters ka hai. A+ Content banao (Brand Registry se) — conversion badhta hai; warna kam se kam 800+ characters likho.`:'A+ Content add karo — images wali description conversion badhati hai.');
+  const dk=kws.some(k=>v.desc.toLowerCase().includes(k));add('Description',2,dk?2:0);
+  if(!dk&&kws.length)fix('Description',2,'Description mein apne target keywords naturally use karo.');
+  const contact=/(https?:\/\/|www\.|@[a-z0-9-]+\.|\b\d{10}\b|<\/?[a-z]+)/i.test(v.desc);add('Description',2,contact?0:2);
+  if(contact)fix('Description',2,'Description mein link / phone / email / HTML hai — Amazon ye allow nahi karta.');
+  // BACKEND 10
+  const st=v.st.trim();
+  if(!st){add('Search terms',10,0);fix('Search terms',10,'Backend search terms khali hain — synonyms, Hindi/Hinglish spellings aur alag naam yahan daalo (249 bytes tak).');}
+  else{
+    const by=new TextEncoder().encode(st).length;add('Search terms',4,by<=249?4:0);
+    if(by>249)fix('Search terms',4,`Search terms ${by} bytes hain — 249 se upar hone par Amazon poora field ignore kar sakta hai.`);
+    const pc=/[,;]/.test(st);add('Search terms',1,pc?0:1);if(pc)fix('Search terms',1,'Search terms mein commas ki zaroorat nahi — sirf space se alag karo.');
+    const tw=new Set(words(title));const sw=words(st);const ov=[...new Set(sw.filter(w=>tw.has(w)&&!STOP.has(w)))];
+    p=ov.length===0?3:ov.length<=2?2:ov.length<=5?1:0;add('Search terms',3,p);
+    if(ov.length)fix('Search terms',3-p,`Ye words title mein pehle se hain, search terms mein bytes waste ho rahe: ${esc(ov.slice(0,8).join(', '))}.`);
+    const dup=sw.length-new Set(sw).size;add('Search terms',1,dup?0:1);if(dup)fix('Search terms',1,'Search terms mein kuch words repeat hain — ek baar kaafi hai.');
+    const bn=v.brand.trim().toLowerCase();const brandIn=/\b(amazon|b0[a-z0-9]{8})\b/i.test(st)||(bn&&st.toLowerCase().includes(bn));add('Search terms',1,brandIn?0:1);
+    if(brandIn)fix('Search terms',1,'Search terms mein brand names, "amazon" ya ASIN mat daalo.');
+  }
+  // KEYWORDS 10
+  if(!kws.length){add('Keywords',10,0);fix('Keywords',10,'Upar 3–6 target keywords daalo (jo customer search karte hain) — coverage check hoga.');}
+  else{
+    const all=[title,v.hl,v.bul,v.desc,st].join(' ').toLowerCase();const aw=new Set(words(all));
+    const miss=kws.filter(k=>!words(k).every(w=>aw.has(w)));const cov=(kws.length-miss.length)/kws.length;
+    add('Keywords',10,Math.round(cov*10));
+    if(miss.length)fix('Keywords',10-Math.round(cov*10),`Ye keywords listing mein kahin nahi hain: ${esc(miss.join(', '))}. Title, bullets ya search terms mein daalo.`);
+  }
+  // IMAGES 12
+  const n=Math.max(0,parseInt(v.imgs)||0);p=n>=7?5:n==6?4:n==5?3:Math.floor(n/2);add('Images',5,p);
+  if(n<7)fix('Images',5-p,`Sirf ${n} images hain — 7 ya zyada lagao (main, infographic, size/contents, lifestyle, close-up, packaging).`);
+  add('Images',2,v.white?2:0);if(!v.white)fix('Images',2,'Main image pure white background (RGB 255,255,255) par honi chahiye.');
+  add('Images',2,v.info?2:0);if(!v.info)fix('Images',2,'Infographic images banao — hamper ke andar kya-kya hai, text ke saath dikhao.');
+  add('Images',1,v.life?1:0);if(!v.life)fix('Images',1,'Ek lifestyle photo daalo — product asli use mein.');
+  add('Images',2,v.vid?2:0);if(!v.vid)fix('Images',2,'Product video add karo — unboxing type 20–40 sec video bhi chalega.');
+  // REVIEWS 10
+  const r=parseFloat(v.rat)||0,c=parseInt(v.rev)||0;
+  p=r>=4.5?5:r>=4.2?4:r>=4?3:r>=3.5?1:0;add('Reviews',5,p);
+  if(p<5)fix('Reviews',5-p,r?`Rating ${r} hai — negative reviews padh ke product/packaging ki problem theek karo, 4.3+ target karo.`:'Rating daalo (ya abhi reviews nahi hain to Amazon Vine / Request a Review button use karo).');
+  p=c>=100?5:c>=50?4:c>=20?3:c>=5?2:c>=1?1:0;add('Reviews',5,p);
+  if(p<5)fix('Reviews',5-p,`${c} ratings hain — har order pe "Request a Review" button use karo; naye product ke liye Vine program.`);
+  // OFFER 8
+  add('Offer',3,v.fba?3:0);if(!v.fba)fix('Offer',3,'FBA / Easy Ship Prime lo — Prime badge se click aur conversion dono badhte hain.');
+  add('Offer',2,v.stock?2:0);if(!v.stock)fix('Offer',2,'Stock khatam hai — out of stock hone par ranking tezi se girti hai. Restock karo.');
+  add('Offer',2,v.bb?2:0);if(!v.bb)fix('Offer',2,'Buy Box aapke paas nahi hai — price, stock aur seller metrics check karo.');
+  add('Offer',1,v.price?1:0);if(!v.price)fix('Offer',1,'Top 5 competitors ka price dekho — bahut upar ho to coupon ya price adjust karo.');
+  const tot=Object.values(cat).reduce((a,x)=>a+x.got,0);
+  fx.sort((a,b)=>b.lost-a.lost);
+  return{tot:Math.round(tot),cat,fx};
+}
+
+const ORDER=['Title','Highlights','Bullets','Description','Search terms','Keywords','Images','Reviews','Offer'];
+let last;
+function render(){
+  const v=get();const s=score(v);last=s;
+  $('score').textContent=s.tot;
+  $('arc').style.strokeDashoffset=389.6*(1-s.tot/100);
+  const g=s.tot>=85?['Bahut badhiya','Listing mazboot hai — ab ads aur reviews par focus karo.']:s.tot>=70?['Achhi hai','Kuch fixes se aur upar ja sakti hai.']:s.tot>=50?['Sudhaar chahiye','Neeche wale top fixes pehle karo.']:['Kamzor listing','Basic cheezein missing hain — ranking pe seedha asar.'];
+  $('grade').textContent=g[0];$('gsub').textContent=g[1];
+  $('bars').innerHTML=ORDER.map(k=>{const x=s.cat[k];const pc=x.got/x.max;const col=pc>=.8?'var(--ok)':pc>=.5?'var(--mid)':'var(--acc)';
+    return `<div class="bar"><span>${k}</span><span class="trk"><i style="width:${pc*100}%;background:${col}"></i></span><span class="pts">${x.got}/${x.max}</span></div>`}).join('');
+  $('fixes').innerHTML=s.fx.length?s.fx.slice(0,8).map(f=>`<li><span class="tag">${f.c}</span>${f.msg} <b>+${f.lost}</b></li>`).join(''):'<li class="done">Koi bada fix baaki nahi — badhiya!</li>';
+  const cnt=(id,n,lim,u)=>{const e=$(id);e.textContent=lim?`${n} / ${lim} ${u}`:`${n} ${u}`;e.classList.toggle('bad',!!lim&&n>lim)};
+  cnt('cTitle',[...v.title.trim()].length,75,'characters');
+  cnt('cHl',[...v.hl.trim()].length,125,'characters');
+  cnt('cBul',v.bul.split('\n').filter(x=>x.trim()).length,0,'bullets');
+  cnt('cDesc',v.desc.trim().length,0,'characters');
+  cnt('cSt',new TextEncoder().encode(v.st.trim()).length,249,'bytes');
+  try{localStorage.setItem('lsc-v1',JSON.stringify(v))}catch(e){}
+}
+
+let saved=null;try{saved=JSON.parse(localStorage.getItem('lsc-v1'))}catch(e){}
+put(saved||SAMPLE);if(saved)$('sampleNote').textContent='Aapki pichhli bhari hui details wapas load ho gayi hain.';
+$('f').addEventListener('input',render);
+$('f').addEventListener('submit',e=>e.preventDefault());
+$('clear').addEventListener('click',()=>{put({});$('sampleNote').textContent='Form khali hai — apni listing ki details bharo.';render()});
+$('loadSample').addEventListener('click',()=>{put(SAMPLE);$('sampleNote').textContent='Neeche ek sample Christmas hamper listing bhari hai — apni listing se replace kar do.';render()});
+$('copy').addEventListener('click',async()=>{
+  const t=`Listing score: ${last.tot}/100\n\n`+ORDER.map(k=>`${k}: ${last.cat[k].got}/${last.cat[k].max}`).join('\n')+'\n\nTop fixes:\n'+last.fx.slice(0,8).map((f,i)=>{const d=document.createElement('div');d.innerHTML=f.msg;return `${i+1}. [${f.c}] ${d.textContent} (+${f.lost})`}).join('\n');
+  try{await navigator.clipboard.writeText(t);$('copy').textContent='Copy ho gaya ✓'}catch(e){$('copy').textContent='Copy nahi hua'}
+  setTimeout(()=>$('copy').textContent='Report copy karo',1800);
+});
+render();
+}
+</script>
+</body>
+</html>
