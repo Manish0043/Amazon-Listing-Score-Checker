@@ -61,6 +61,26 @@ button.pri{background:var(--ink);color:var(--bg)}
 <p class="sample" id="sampleNote">Neeche ek sample Christmas hamper listing bhari hai — apni listing se replace kar do.</p>
 <div class="btns" style="margin-bottom:22px"><button type="button" id="clear">Sab khali karo</button><button type="button" id="loadSample">Sample wapas lao</button></div>
 
+<style>
+.asinbox{border:2px solid var(--acc);border-radius:10px;padding:16px 16px 10px;margin:0 0 26px}
+.asinbox h2{font-size:24px;font-weight:800}
+.asinbox ol{margin:8px 0 6px;padding-left:1.2em;font-size:14px;color:var(--mute)}
+.arow{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.arow input{flex:1 1 180px}
+a.btn{display:inline-flex;align-items:center;min-height:44px;padding:0 18px;border-radius:6px;background:var(--acc);color:#fff;font-weight:600;text-decoration:none;white-space:nowrap}
+a.btn[aria-disabled=true]{opacity:.45;pointer-events:none}
+#pstat{font-size:14px;margin:8px 0 4px;min-height:1.2em}
+#pstat.ok{color:var(--ok)}#pstat.err{color:var(--acc)}
+</style>
+<section class="asinbox">
+<h2>ASIN se bharo</h2>
+<ol><li>ASIN ya Amazon link daalo → <b>Amazon.in par kholo</b> dabao</li><li>Amazon page par <b>Ctrl+A</b> phir <b>Ctrl+C</b></li><li>Neeche box mein <b>Ctrl+V</b> — form apne aap bhar jayega</li></ol>
+<div class="arow"><input type="text" id="asin" placeholder="B0CQ4BSGQ2 ya poora Amazon link" aria-label="ASIN"><a class="btn" id="open" href="#" target="_blank" rel="noopener" aria-disabled="true">Amazon.in par kholo</a></div>
+<label for="paste">Amazon page ka text yahan paste karo</label>
+<textarea id="paste" rows="3" style="min-height:70px" placeholder="Ctrl+V"></textarea>
+<p id="pstat" role="status"></p>
+</section>
+
 <fieldset><legend>Title &amp; brand</legend>
 <div class="row2">
 <div><label for="brand">Brand name</label><input type="text" id="brand"></div>
@@ -161,7 +181,7 @@ button.pri{background:var(--ink);color:var(--bg)}
 {
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const TXT=['brand','kw','title','hl','bul','desc','st','imgs','rat','rev'];
+const TXT=['asin','brand','kw','title','hl','bul','desc','st','imgs','rat','rev'];
 const CHK=['aplus','white','info','life','vid','fba','stock','bb','price'];
 const SAMPLE={brand:'Giftora',kw:'christmas gift hamper, christmas gifts for family, plum cake hamper, xmas gift box',
 title:'Giftora Christmas Gift Hamper Box for Family & Friends - Best Christmas Gift Hamper with Plum Cake, Chocolates, Santa Mug!',
@@ -280,6 +300,7 @@ function score(v){
 const ORDER=['Title','Highlights','Bullets','Description','Search terms','Keywords','Images','Reviews','Offer'];
 let last;
 function render(){
+  syncOpen();
   const v=get();const s=score(v);last=s;
   $('score').textContent=s.tot;
   $('arc').style.strokeDashoffset=389.6*(1-s.tot/100);
@@ -308,6 +329,46 @@ $('copy').addEventListener('click',async()=>{
   try{await navigator.clipboard.writeText(t);$('copy').textContent='Copy ho gaya ✓'}catch(e){$('copy').textContent='Copy nahi hua'}
   setTimeout(()=>$('copy').textContent='Report copy karo',1800);
 });
+// ---------- ASIN + paste parser ----------
+const asinOf=v=>{const m=String(v).trim().toUpperCase().match(/(?:\/DP\/|\/PRODUCT\/|^)([A-Z0-9]{10})(?:[/?#\s]|$)/);return m?m[1]:''};
+function syncOpen(){const a=asinOf($('asin').value);const o=$('open');o.href=a?'https://www.amazon.in/dp/'+a:'#';o.setAttribute('aria-disabled',a?'false':'true')}
+$('asin').addEventListener('input',syncOpen);
+
+function parseAmazon(t){
+  const L=t.split(/\r?\n/).map(s=>s.replace(/[‎‏]/g,'').trim()).filter(Boolean);
+  const T=L.join(' \n ');const o={};
+  const asin=T.match(/ASIN\s*[:\s]\s*([A-Z0-9]{10})/);if(asin)o.asin=asin[1];
+  const b=T.match(/Visit the (.{1,60}?) Store/i)||T.match(/\bBrand\s*:?\s*\n?\s*([^\n]{1,50})/);if(b)o.brand=b[1].trim();
+  let bi=L.findIndex(l=>/^Visit the .+ Store$/i.test(l)||/^Brand\s*:/i.test(l));
+  if(bi>0&&L[bi-1].length>15)o.title=L[bi-1];
+  else{const c=L.slice(0,120).filter(l=>l.length>=25&&l.length<=250&&!/amazon\.in|hello|account|sign in|deliver to|out of 5|ratings|search|returns/i.test(l));if(c.length)o.title=c.sort((x,y)=>y.length-x.length)[0]}
+  const r=T.match(/(\d(?:\.\d)?)\s*out of 5 stars/i);if(r)o.rat=r[1];
+  const n=T.match(/([\d,]+)\s+(?:global\s+)?ratings?\b/i);if(n)o.rev=n[1].replace(/,/g,'');
+  const STOP=/^(›\s*)?(see more product details|report an? issue|additional information|product information|product details|technical details|frequently bought together|customers (also|who)|from the (manufacturer|brand)|product description|videos for this product|have a question|looking for specific info|customer reviews|sponsored|compare with similar|important information|top reviews)/i;
+  const grab=(start,max)=>{const i=L.findIndex(l=>start.test(l));if(i<0)return[];const out=[];for(let k=i+1;k<L.length&&out.length<max;k++){if(STOP.test(L[k]))break;out.push(L[k])}return out};
+  const bl=grab(/^about this item$/i,12).filter(l=>l.length>15);if(bl.length)o.bul=bl.join('\n');
+  const ds=grab(/^product description$/i,40);if(ds.length)o.desc=ds.join(' ').slice(0,3000);
+  o.aplus=/from the (manufacturer|brand)/i.test(T);
+  o.vid=/videos for this product|product video/i.test(T);
+  if(/fulfilled by amazon|ships from\s*\n?\s*amazon|amazon fulfilled/i.test(T))o.fba=true;
+  if(/currently unavailable|out of stock/i.test(T))o.stock=false;else if(/\bin stock\b/i.test(T))o.stock=true;
+  return o;
+}
+const NAMES={asin:'ASIN',brand:'Brand',title:'Title',bul:'Bullets',desc:'Description',rat:'Rating',rev:'Ratings count'};
+$('paste').addEventListener('input',()=>{
+  const t=$('paste').value;const st=$('pstat');
+  if(t.trim().length<200){st.className='';st.textContent=t.trim()?'Poora page copy karo (Ctrl+A, phir Ctrl+C).':'';return}
+  const o=parseAmazon(t);const got=[];
+  Object.keys(NAMES).forEach(k=>{if(o[k]){$(k).value=o[k];got.push(NAMES[k])}});
+  ['aplus','vid','fba','stock'].forEach(k=>{if(o[k]!==undefined)$(k).checked=o[k]});
+  if(!o.title&&!o.bul){st.className='err';st.textContent='Ye Amazon product page ka text nahi lag raha — product page par Ctrl+A, Ctrl+C karke dobara paste karo.';return}
+  syncOpen();render();
+  const miss=Object.keys(NAMES).filter(k=>!o[k]).map(k=>NAMES[k]);
+  st.className='ok';
+  st.textContent='Bhar diya: '+got.join(', ')+'.'+(miss.length?' Nahi mila: '+miss.join(', ')+'.':'')+' Main keyword, item highlights, search terms aur images count khud bharo.';
+  $('paste').value='';
+});
+syncOpen();
 render();
 }
 </script>
